@@ -44,7 +44,24 @@ const char  *remote_js_phase_name(void);
 const char  *remote_js_status(void);
 bool         remote_js_busy(void);
 bool         remote_js_have_loader(void);
+int          remote_js_loader_count(void);
+const char  *remote_js_loader_at(int i);
+void         remote_js_select_loader(int i);
 const char  *remote_js_loader_ip_str(void); /* "192.168.x.y" or "" */
+
+/* True for a CivSwitchFS + kaiHEN chain bundle (filename contains "chain"
+ * or "kaihen"): such payloads run for minutes and finish without the usual
+ * "Executed successfully" marker. */
+/* Point the sender at a specific loader instead of scanning Wi-Fi. Accepts a
+ * bare IPv4, or "http://host:port" (host part is used). Ignored if unparsable. */
+void         remote_js_set_loader_ip(const char *ip);
+
+bool         remote_js_is_chain(const char *filename);
+/* True for the "CivSwitchFS-persist.js" marker: sending it runs the full
+ * persist installer (bootstrap + chunked save template + install task). */
+bool         remote_js_is_persist(const char *filename);
+/* Tail of the raw loader output from the most recent send (diagnostics). */
+const char  *remote_js_log(void);
 
 /* Lists .js files living alongside the .C7S files. Returns count. */
 int remote_js_list(char out[][128], int max);

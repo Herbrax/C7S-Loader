@@ -24,6 +24,12 @@
 #define PLAIN_ENTER_HOLD_MS 40
 #define PLAIN_LINE_DELAY_MS 250
 
+/* Seedsow Lua Editor (.SLE): type a chunk, wait for the field, confirm with
+ * Plus twice, then reopen the line editor with X for the next chunk. */
+#define SLE_PAD_HOLD_MS 300
+#define SLE_GAP_MS 1500
+#define SLE_SETTLE_MS 750
+
 static const C7sPadReport kPadNeutral = {
     .buttons = 0,
     .hat = SWITCH_HAT_NOTHING,
@@ -36,6 +42,26 @@ static const C7sPadReport kPadNeutral = {
 
 static const C7sPadReport kPadA = {
     .buttons = SWITCH_BTN_A,
+    .hat = SWITCH_HAT_NOTHING,
+    .lx = SWITCH_STICK_MID,
+    .ly = SWITCH_STICK_MID,
+    .rx = SWITCH_STICK_MID,
+    .ry = SWITCH_STICK_MID,
+    .vendor = 0,
+};
+
+static const C7sPadReport kPadPlus = {
+    .buttons = SWITCH_BTN_PLUS,
+    .hat = SWITCH_HAT_NOTHING,
+    .lx = SWITCH_STICK_MID,
+    .ly = SWITCH_STICK_MID,
+    .rx = SWITCH_STICK_MID,
+    .ry = SWITCH_STICK_MID,
+    .vendor = 0,
+};
+
+static const C7sPadReport kPadX = {
+    .buttons = SWITCH_BTN_X,
     .hat = SWITCH_HAT_NOTHING,
     .lx = SWITCH_STICK_MID,
     .ly = SWITCH_STICK_MID,
@@ -71,10 +97,43 @@ bool c7s_macro_build(const C7sPayload *payload, C7sMacro *out, char *err, size_t
     size_t n = 0;
 
     /* A Civ7LDN-only payload has no keyboard/gamepad representation. */
-    if (!c7s_is_script(payload) && !c7s_is_text(payload)) {
+    if (!c7s_is_script(payload) && !c7s_is_text(payload) && !c7s_is_sle(payload)) {
         free(steps);
         snprintf(err, errlen, "this file is LDN-only; send it from the LDN tab");
         return false;
+    }
+
+    /* Seedsow Lua Editor: every line is one chunk typed into the line editor,
+     * then Plus, Plus, X to confirm and reopen it for the next line. */
+    if (c7s_is_sle(payload)) {
+        push(steps, cap, &n, C7S_STEP_WAIT, SLE_SETTLE_MS, 0, 0, NULL);
+        for (int line = 0; line < payload->line_count; line++) {
+            int prev_key = -1;
+            const char *p = payload->lines[line];
+            for (; *p; p++) {
+                uint8_t modifier = 0;
+                uint8_t keycode = 0;
+                if (!c7s_ascii_to_hid((unsigned char)*p, &modifier, &keycode)) continue;
+                if (prev_key == (int)keycode)
+                    push(steps, cap, &n, C7S_STEP_WAIT, KEY_GAP_MS, 0, 0, NULL);
+                push(steps, cap, &n, C7S_STEP_KEYBOARD, KEY_HOLD_MS, modifier, keycode, NULL);
+                prev_key = keycode;
+            }
+            push(steps, cap, &n, C7S_STEP_KEYBOARD, KEY_HOLD_MS, 0, 0, NULL);
+            push(steps, cap, &n, C7S_STEP_GAMEPAD, SLE_PAD_HOLD_MS, 0, 0, &kPadPlus);
+            push(steps, cap, &n, C7S_STEP_WAIT, SLE_GAP_MS, 0, 0, NULL);
+            push(steps, cap, &n, C7S_STEP_GAMEPAD, SLE_PAD_HOLD_MS, 0, 0, &kPadPlus);
+            push(steps, cap, &n, C7S_STEP_WAIT, SLE_GAP_MS, 0, 0, NULL);
+            if (line + 1 < payload->line_count) {
+                push(steps, cap, &n, C7S_STEP_GAMEPAD, SLE_PAD_HOLD_MS, 0, 0, &kPadX);
+                push(steps, cap, &n, C7S_STEP_WAIT, SLE_GAP_MS, 0, 0, NULL);
+                push(steps, cap, &n, C7S_STEP_WAIT, SLE_SETTLE_MS, 0, 0, NULL);
+            }
+        }
+        push(steps, cap, &n, C7S_STEP_WAIT, FINAL_RELEASE_MS, 0, 0, NULL);
+        out->steps = steps;
+        out->count = n;
+        return true;
     }
 
     if (c7s_is_script(payload)) {
@@ -225,6 +284,55 @@ static bool send_pad(const C7sPadReport *pad, C7sCancelFn cancel, void *cancel_u
     return R_SUCCEEDED(usb_send_gamepad(pad, mono_ms()));
 }
 
+
+static char g_preview[200];
+static size_t g_preview_len;
+
+const char *c7s_preview_text(void) { return g_preview; }
+
+static void preview_reset(void) { g_preview_len = 0; g_preview[0] = '\0'; }
+
+static void preview_char(char c) {
+    if (!c) return;
+    if (c == '\n' && (g_preview_len == 0 || g_preview[g_preview_len - 1] == '\n')) return;
+    if (g_preview_len + 1 >= sizeof(g_preview)) {
+        size_t keep = sizeof(g_preview) / 2;
+        memmove(g_preview, g_preview + g_preview_len - keep, keep);
+        g_preview_len = keep;
+    }
+    g_preview[g_preview_len++] = c;
+    g_preview[g_preview_len] = '\0';
+}
+
+static char hid_to_ascii(uint8_t mod, uint8_t key) {
+    bool shift = (mod & 2) != 0;
+    if (key >= 0x04 && key <= 0x1D) {
+        char c = (char)('a' + (key - 0x04));
+        return shift ? (char)(c - 32) : c;
+    }
+    if (key >= 0x1E && key <= 0x26) {
+        if (shift) return "!@#$%^&*("[key - 0x1E];
+        return (char)('1' + (key - 0x1E));
+    }
+    if (key == 0x27) return shift ? ')' : '0';
+    if (key == 0x2C) return ' ';
+    if (key == 0x28) return '\n';
+    switch (key) {
+        case 0x2D: return shift ? '_' : '-';
+        case 0x2E: return shift ? '+' : '=';
+        case 0x2F: return shift ? '{' : '[';
+        case 0x30: return shift ? '}' : ']';
+        case 0x31: return shift ? '|' : '\\';
+        case 0x33: return shift ? ':' : ';';
+        case 0x34: return shift ? '"' : '\'';
+        case 0x35: return shift ? '~' : '`';
+        case 0x36: return shift ? '<' : ',';
+        case 0x37: return shift ? '>' : '.';
+        case 0x38: return shift ? '?' : '/';
+        default: return 0;
+    }
+}
+
 bool c7s_macro_run(const C7sMacro *macro, C7sCancelFn cancel, void *cancel_user,
                    C7sProgressFn progress, void *progress_user, char *err, size_t errlen) {
     if (!usb_keyboard_ready() || !usb_gamepad_ready()) {
@@ -232,6 +340,7 @@ bool c7s_macro_run(const C7sMacro *macro, C7sCancelFn cancel, void *cancel_user,
         return false;
     }
 
+    preview_reset();
     C7sKbdReport last_kbd;
     memset(&last_kbd, 0, sizeof(last_kbd));
     C7sPadReport last_pad = kPadNeutral;
@@ -263,6 +372,12 @@ bool c7s_macro_run(const C7sMacro *macro, C7sCancelFn cancel, void *cancel_user,
 
         bool kbd_changed = memcmp(&want_kbd, &last_kbd, sizeof(want_kbd)) != 0;
         bool pad_changed = memcmp(&want_pad, &last_pad, sizeof(want_pad)) != 0;
+
+        if (kbd_changed && want_kbd.keycode[0] != 0) {
+            char pc = hid_to_ascii(want_kbd.modifier, want_kbd.keycode[0]);
+            if (pc) preview_char(pc);
+        }
+        if (pad_changed && want_pad.buttons != 0) preview_char('\n');
 
         if (kbd_changed && !send_kbd(want_kbd.modifier, want_kbd.keycode[0], cancel, cancel_user)) {
             snprintf(err, errlen, "keyboard transfer failed at step %u", (unsigned)i);

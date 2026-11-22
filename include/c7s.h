@@ -14,6 +14,8 @@ enum {
     C7S_TYPE_CIV7LDN = 1 << 1, /* injected into Civ 7 chat over LDN          */
     C7S_TYPE_SCRIPT  = 1 << 2, /* timed gamepad/keyboard macro (@key/@pad)   */
     C7S_TYPE_JS      = 1 << 3, /* combined RemoteJS payload + save template  */
+    C7S_TYPE_SLE     = 1 << 4, /* Seedsow Lua Editor: one text chunk per line */
+    C7S_TYPE_ARTEMIS = 1 << 5, /* Artemis Loader HTTP op bundle                  */
 };
 
 typedef struct {
@@ -33,6 +35,8 @@ static inline bool c7s_is_text(const C7sPayload *p) { return (p->types & C7S_TYP
 static inline bool c7s_is_ldn(const C7sPayload *p) { return (p->types & C7S_TYPE_CIV7LDN) != 0; }
 static inline bool c7s_is_script(const C7sPayload *p) { return (p->types & C7S_TYPE_SCRIPT) != 0; }
 static inline bool c7s_is_js(const C7sPayload *p) { return (p->types & C7S_TYPE_JS) != 0; }
+static inline bool c7s_is_sle(const C7sPayload *p) { return (p->types & C7S_TYPE_SLE) != 0; }
+static inline bool c7s_is_artemis(const C7sPayload *p) { return (p->types & C7S_TYPE_ARTEMIS) != 0; }
 
 bool c7s_parse_file(const char *path, C7sPayload *out);
 void c7s_free(C7sPayload *payload);

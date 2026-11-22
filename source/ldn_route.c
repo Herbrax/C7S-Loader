@@ -40,6 +40,13 @@ static volatile bool g_stop;
 static volatile bool g_send_requested;  /* send the selected payload's lines */
 static volatile bool g_send_test;       /* send a single typed/test chat line */
 static volatile bool g_loader_sent;     /* a loader payload has been injected */
+static volatile bool g_joined;          /* registered as a player in the lobby */
+static volatile int  g_join_attempt;    /* FireCONN attempt 1..3 while joining */
+static volatile bool g_join_failed;     /* last join attempt failed (sticky) */
+static char g_join_error[96];           /* plain-language failure reason */
+static volatile bool g_injecting;       /* loader payload lines are being sent */
+static volatile int  g_chat_sent;
+static volatile int  g_chat_total;
 /* The Civ7LDN .C7S whose body lines get injected, chosen in the LDN tab. */
 static pthread_mutex_t g_payload_lock = PTHREAD_MUTEX_INITIALIZER;
 static C7sPayload g_payload;
@@ -467,6 +474,7 @@ static void schedule_join(Lobby *l, const u8 *welcome, size_t wlen) {
     if (l->slot < 1) l->slot = 1;
     u64 now = mono_ms();
     l->joined = true;
+    g_joined = true;
     l->follow_n = 0;
     l->follow[l->follow_n++] = (Follow){now + 100, 1, 0};
     l->follow[l->follow_n++] = (Follow){now + 200, 2, 0};
@@ -489,6 +497,9 @@ static void schedule_chat(Lobby *l, bool loader) {
             n++;
         }
         l->chat_total = n;
+        g_injecting = true;
+        g_chat_total = n;
+        g_chat_sent = 0;
         set_status("LDN: sending %s (%d lines)...",
                    g_payload_name[0] ? g_payload_name : "payload", n);
     } else {
@@ -513,6 +524,11 @@ static bool lobby_run(Lobby *l, int sock, u32 host_ip) {
     l->joined = false;
     l->received = 0;
     l->chat_sent = 0;
+    g_joined = false;
+    g_join_attempt = 0;
+    g_injecting = false;
+    g_chat_sent = 0;
+    g_chat_total = 0;
 
     u64 start = mono_ms();
     u64 next_attempt = start;
@@ -523,6 +539,7 @@ static bool lobby_run(Lobby *l, int sock, u32 host_ip) {
         u64 now = mono_ms();
         if (!l->joined && attempts < 3 && now >= next_attempt) {
             attempts++;
+            g_join_attempt = attempts;
             memcpy(pkt, initial, initial_len);
             send_raw(sock, host_ip, pkt, initial_len);
             char desc[64];
@@ -550,6 +567,8 @@ static bool lobby_run(Lobby *l, int sock, u32 host_ip) {
                 for (int i = 0; i < 8; i++) {
                     if (blens[i] <= 0) continue;
                     if (is_refused(bodies[i], (size_t)blens[i])) {
+                        snprintf(g_join_error, sizeof(g_join_error), "The host refused the connection");
+                        g_join_failed = true;
                         set_status("join refused/kicked by host");
                         return false;
                     }
@@ -599,10 +618,13 @@ static bool lobby_run(Lobby *l, int sock, u32 host_ip) {
                     send_raw(sock, host_ip, p->data, p->len);
                     if (f.kind == 4 || f.kind == 5) {
                         l->chat_sent++;
-                        if (l->follow_n == 0)
+                        if (f.kind == 4) g_chat_sent = l->chat_sent;
+                        if (l->follow_n == 0) {
+                            if (f.kind == 4) g_injecting = false;
                             set_status("LDN: sent %d chat line(s) -- check Switch 2", l->chat_sent);
-                        else
+                        } else {
                             set_status("LDN: sending %d/%d...", l->chat_sent, l->chat_total);
+                        }
                     }
                 }
             }
@@ -617,6 +639,11 @@ static bool lobby_run(Lobby *l, int sock, u32 host_ip) {
             send_raw(sock, host_ip, v, 13);
             l->t.last_v = mono_ms();
         }
+    }
+    g_injecting = false;
+    if (!l->joined && !g_stop) {
+        snprintf(g_join_error, sizeof(g_join_error), "The host didn't answer");
+        g_join_failed = true;
     }
     set_status(l->joined ? "LDN: timed out after join" : "LDN: timed out joining lobby");
     return false;
@@ -696,6 +723,8 @@ static int ldn_scan_all(void) {
 
     g_net_count = 0;
     for (s32 i = 0; i < total; i++) {
+        /* Wi-Fi access points and non-LDN entries have no player slots. */
+        if (g_nets[i].node_count_max <= 0 || g_nets[i].node_count <= 0) continue;
         const char *problem = network_problem(&g_nets[i]);
         LdnLobbyInfo *out = &g_infos[g_net_count];
         memset(out, 0, sizeof(*out));
@@ -733,6 +762,44 @@ int ldn_route_scan(void) {
     g_scanning = false;
     return n;
 }
+
+/* ldnScan() blocks for ~1-2s, so running it on the UI thread froze the whole
+ * screen. Run it on a detached worker so the scanning animation stays live;
+ * the UI polls ldn_route_scanning(). */
+static void *scan_thread_fn(void *arg) {
+    (void)arg;
+    ldn_scan_all();
+    g_scanning = false;
+    return NULL;
+}
+
+void ldn_route_scan_async(void) {
+    if (g_active || g_scanning) return;
+    g_join_failed = false;
+    g_join_error[0] = '\0';
+    httpd_stop();
+    if (!g_ldn_inited) {
+        Result irc = ldn_route_init();
+        if (R_FAILED(irc)) return;
+    }
+    g_net_count = 0;
+    g_scanning = true;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 512 * 1024);
+    pthread_t th;
+    int rc = pthread_create(&th, &attr, scan_thread_fn, NULL);
+    pthread_attr_destroy(&attr);
+    if (rc == 0) {
+        pthread_detach(th);
+    } else {
+        /* Fall back to a blocking scan rather than leaving the flag stuck. */
+        ldn_scan_all();
+        g_scanning = false;
+    }
+}
+
+bool ldn_route_scanning(void) { return g_scanning; }
 
 int ldn_route_scan_count(void) { return g_net_count; }
 
@@ -792,6 +859,11 @@ int ldn_route_join(int index) {
     g_stop = false;
     g_send_requested = false;
     g_send_test = false;
+    g_joined = false;
+    g_join_attempt = 0;
+    g_join_failed = false;
+    g_join_error[0] = '\0';
+    g_injecting = false;
 
     LdnLobbyArgs *args = calloc(1, sizeof(*args));
     if (!args) {
@@ -1002,6 +1074,9 @@ void ldn_route_stop(void) {
     logf_("LDN: stop requested");
     close_lobby_socket();
     for (int i = 0; i < 150 && g_active; i++) svcSleepThread(20000000ull);
+    /* A detached scan may still be inside ldnScan(); let it finish before we
+     * ldnExit() out from under it. */
+    for (int i = 0; i < 150 && g_scanning; i++) svcSleepThread(20000000ull);
     if (g_lobby_thread_valid) {
         pthread_join(g_lobby_thread, NULL);
         g_lobby_thread_valid = false;
@@ -1020,6 +1095,10 @@ void ldn_route_stop(void) {
     }
     g_active = false;
     g_scanning = false;
+    g_joined = false;
+    g_injecting = false;
+    g_join_failed = false;
+    g_join_error[0] = '\0';
     g_net_count = 0;
     char ip[64];
     local_ip(ip, sizeof(ip));
@@ -1035,6 +1114,14 @@ bool ldn_route_active(void) {
     return a;
 }
 bool ldn_route_connected(void) { return g_connected; }
+bool ldn_route_joined(void) { return g_joined; }
+int  ldn_route_join_attempt(void) { return g_join_attempt; }
+bool ldn_route_join_failed(void) { return g_join_failed; }
+const char *ldn_route_join_error(void) { return g_join_error; }
+void ldn_route_clear_join_error(void) { g_join_failed = false; g_join_error[0] = '\0'; }
+bool ldn_route_injecting(void) { return g_injecting; }
+int  ldn_route_chat_sent(void) { return g_chat_sent; }
+int  ldn_route_chat_total(void) { return g_chat_total; }
 bool ldn_route_loader_sent(void) { return g_loader_sent; }
 
 const char *ldn_route_status(void) {
@@ -1051,6 +1138,7 @@ void ldn_route_shutdown(void) {
     g_send_test = false;
     close_lobby_socket();
     for (int i = 0; i < 150 && g_active; i++) svcSleepThread(20000000ull);
+    for (int i = 0; i < 150 && g_scanning; i++) svcSleepThread(20000000ull);
     if (g_lobby_thread_valid) {
         pthread_join(g_lobby_thread, NULL);
         g_lobby_thread_valid = false;

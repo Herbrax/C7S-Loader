@@ -34,3 +34,6 @@ bool c7s_macro_build(const C7sPayload *payload, C7sMacro *out, char *err, size_t
 void c7s_macro_free(C7sMacro *macro);
 bool c7s_macro_run(const C7sMacro *macro, C7sCancelFn cancel, void *cancel_user,
                    C7sProgressFn progress, void *progress_user, char *err, size_t errlen);
+
+/* Tail of the characters most recently sent over USB (for the UI). */
+const char *c7s_preview_text(void);

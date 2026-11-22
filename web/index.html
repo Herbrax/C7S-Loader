@@ -25,16 +25,16 @@
     <div id="drop" class="drop">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8fc1ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
       <div>
-        <div><b>Drop a .C7S or text file</b> or <button id="browse" class="link">browse</button></div>
-        <div class="muted" style="font-size:13px">A <b>.C7S</b> uploads as-is. A <b>.txt</b> (or any text) opens the converter so you pick its format. Saved to /switch/C7S-Loader.</div>
+        <div><b>Drop a .C7S file</b> or <button id="browse" class="link">browse</button></div>
+        <div class="muted" style="font-size:13px">Only <b>.C7S</b> files are accepted. Saved to /switch/C7S-Loader.</div>
         <div id="uploadMsg" class="msg"></div>
       </div>
     </div>
-    <input id="file" type="file" accept=".c7s,.C7S,.txt,.text,.md,.js,.json,text/plain" hidden>
+    <input id="file" type="file" accept=".c7s,.C7S" hidden>
   </div>
 
   <!-- text -> .C7S converter -->
-  <div class="card hidden" id="convCard">
+  <div class="card hidden" id="convCard" style="display:none">
     <h2>Convert to .C7S <span class="muted" id="convSrc" style="text-transform:none;letter-spacing:0;font-weight:400;margin-left:8px"></span></h2>
     <div class="row2">
       <label class="field" style="flex-direction:column;align-items:stretch;gap:6px">Title
@@ -227,7 +227,7 @@
       </div>
       <button class="btn primary lg block" id="jsScan" style="margin-top:16px">Find loader on Wi-Fi</button>
 
-      <div class="drop" id="jsDrop" style="margin-top:16px">
+      <div class="drop" id="jsDrop" style="display:none">
         <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8fc1ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></div>
         <div>
           <div><b>Drop a .js payload</b> or <button id="jsBrowse" class="link">browse</button></div>
@@ -235,7 +235,7 @@
           <div id="jsUploadMsg" class="msg"></div>
         </div>
       </div>
-      <input id="jsFile" type="file" accept=".js,text/javascript,application/javascript" hidden>
+      <input id="jsFile" type="file" accept=".js,text/javascript,application/javascript" hidden style="display:none">
     </div>
 
     <div class="card col">

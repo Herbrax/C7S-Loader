@@ -17,7 +17,9 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "artemis.h"
 #include "c7s.h"
+#include "seedsow.h"
 #include "debuglog.h"
 #include "ldn_route.h"
 #include "remote_js.h"
@@ -149,6 +151,12 @@ static void add_meta(sb_t *b, const C7sPayload *p, long long size) {
     sb_add(b, c7s_is_ldn(p) ? "true" : "false");
     sb_add(b, ",\"script\":");
     sb_add(b, c7s_is_script(p) ? "true" : "false");
+    sb_add(b, ",\"js\":");
+    sb_add(b, c7s_is_js(p) ? "true" : "false");
+    sb_add(b, ",\"artemis\":");
+    sb_add(b, c7s_is_artemis(p) ? "true" : "false");
+    sb_add(b, ",\"sle\":");
+    sb_add(b, c7s_is_sle(p) ? "true" : "false");
 }
 
 typedef struct {
@@ -725,6 +733,54 @@ static enum MHD_Result serve_asset(struct MHD_Connection *conn, const char *url)
     return reply_error(conn, 404, "not found");
 }
 
+
+static enum MHD_Result api_artemis(struct MHD_Connection *conn) {
+    sb_t b = {0};
+    sb_add(&b, "{\"active\":");
+    sb_add(&b, artemis_serve_busy() ? "true" : "false");
+    sb_add(&b, ",\"phase\":");
+    sb_addf(&b, "%d", (int)artemis_phase());
+    sb_add(&b, ",\"port\":");
+    sb_addf(&b, "%u", (unsigned)artemis_port());
+    sb_add(&b, ",\"peer\":");
+    sb_json(&b, artemis_peer());
+    sb_add(&b, ",\"current\":");
+    sb_json(&b, artemis_current());
+    sb_add(&b, ",\"sent\":");
+    sb_addf(&b, "%llu", artemis_sent());
+    sb_add(&b, ",\"total\":");
+    sb_addf(&b, "%llu", artemis_total());
+    sb_add(&b, ",\"run\":");
+    sb_json(&b, artemis_run_id());
+    sb_add(&b, ",\"status\":");
+    sb_json(&b, artemis_status());
+    sb_add(&b, "}");
+    return reply_json(conn, 200, &b);
+}
+
+
+static enum MHD_Result api_seedsow(struct MHD_Connection *conn) {
+    sb_t b = {0};
+    sb_add(&b, "{\"active\":");
+    sb_add(&b, seedsow_busy() ? "true" : "false");
+    sb_add(&b, ",\"phase\":");
+    sb_addf(&b, "%d", (int)seedsow_phase());
+    sb_add(&b, ",\"index\":");
+    sb_addf(&b, "%d", seedsow_index());
+    sb_add(&b, ",\"ops\":");
+    sb_addf(&b, "%d", seedsow_op_count());
+    sb_add(&b, ",\"bytes\":");
+    sb_addf(&b, "%llu", seedsow_bytes());
+    sb_add(&b, ",\"total\":");
+    sb_addf(&b, "%llu", seedsow_total_bytes());
+    sb_add(&b, ",\"status\":");
+    sb_json(&b, seedsow_status());
+    sb_add(&b, ",\"log\":");
+    sb_json(&b, seedsow_log());
+    sb_add(&b, "}");
+    return reply_json(conn, 200, &b);
+}
+
 static enum MHD_Result dispatch(struct MHD_Connection *conn, const char *url, const char *method) {
     bool get = !strcmp(method, MHD_HTTP_METHOD_GET) || !strcmp(method, MHD_HTTP_METHOD_HEAD);
     bool post = !strcmp(method, MHD_HTTP_METHOD_POST);
@@ -733,6 +789,8 @@ static enum MHD_Result dispatch(struct MHD_Connection *conn, const char *url, co
     if (get && !strcmp(url, "/api/debug")) return api_debug(conn);
     if (get && !strcmp(url, "/api/log")) return api_log(conn);
     if (post && !strcmp(url, "/api/ktest")) return api_ktest(conn);
+    if (get && !strcmp(url, "/api/artemis")) return api_artemis(conn);
+    if (get && !strcmp(url, "/api/seedsow")) return api_seedsow(conn);
     if (get && !strcmp(url, "/api/files")) return api_files(conn);
     if (get && !strcmp(url, "/api/download")) return api_download(conn);
     if (get && !strcmp(url, "/api/ldn")) return api_ldn(conn);

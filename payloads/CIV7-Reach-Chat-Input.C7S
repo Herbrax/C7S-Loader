@@ -1,4 +1,4 @@
-CIV7 Reach Chat Input - 63
+CIV7 Reach Chat Input - Script - desc:"Gamepad macro that opens and focuses the Civ 7 chat input field"
 ---BEGIN---
 @wait 0
 @key 0 0

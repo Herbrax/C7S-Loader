@@ -25,5 +25,15 @@ void preload_payloads(void) {
     mkdir(C7S_DIR, 0777);
     write_if_missing("CIV7-RemoteJSLoader.C7S", c7s_preload_remote_js, c7s_preload_remote_js_len);
     write_if_missing("CIV7-Reach-Chat-Input.C7S", c7s_preload_reach_chat, c7s_preload_reach_chat_len);
-    write_if_missing("Civ7SaveInstaller.C7S", c7s_preload_save_installer, c7s_preload_save_installer_len);
+    write_if_missing("CivSwitch-RemoteJSLoader-persist.C7S", c7s_preload_save_installer, c7s_preload_save_installer_len);
+    write_if_missing("CivSwitch-KaiHEN-Start.C7S", c7s_preload_kaihen_chain, c7s_preload_kaihen_chain_len);
+    write_if_missing("CivSwitch-KaiHEN-Persist.C7S", c7s_preload_persist_boot, c7s_preload_persist_boot_len);
+    write_if_missing("Seedsow-KaiHEN-Artemis.C7S", c7s_preload_seedsow_artemis, c7s_preload_seedsow_artemis_len);
+    remove(C7S_DIR "/Civ7SaveInstaller.C7S");
+    remove(C7S_DIR "/CivSwitch-KaiHEN-Start.js");
+    remove(C7S_DIR "/CivSwitch-KaiHEN-Persist.js");
+    remove(C7S_DIR "/CivSwitch-KaiHEN-Persist.b64");
+    remove(C7S_DIR "/CivSwitchFS-kaiHEN.js");
+    remove(C7S_DIR "/CivSwitchFS-persist.js");
+    remove(C7S_DIR "/CivSwitchFS-persist.b64");
 }

@@ -10,6 +10,11 @@ static const char *base_name(const char *path) {
     return slash ? slash + 1 : path;
 }
 
+static bool ext_is(const char *path, const char *ext) {
+    const char *dot = strrchr(base_name(path), '.');
+    return dot && strcasecmp(dot, ext) == 0;
+}
+
 static bool name_safe(const char *name) {
     if (!name || !name[0]) return false;
     size_t len = strlen(name);
@@ -27,7 +32,8 @@ static bool name_safe(const char *name) {
 bool c7s_name_ok(const char *name) {
     if (!name_safe(name)) return false;
     const char *dot = strrchr(name, '.');
-    return dot && strcasecmp(dot, ".c7s") == 0;
+    if (!dot) return false;
+    return strcasecmp(dot, ".c7s") == 0 || strcasecmp(dot, ".sle") == 0;
 }
 
 /* Upload also accepts standalone .js payloads (stored next to the .C7S). */
@@ -35,7 +41,7 @@ bool c7s_upload_name_ok(const char *name) {
     if (!name_safe(name)) return false;
     const char *dot = strrchr(name, '.');
     if (!dot) return false;
-    return strcasecmp(dot, ".c7s") == 0 || strcasecmp(dot, ".js") == 0;
+    return strcasecmp(dot, ".c7s") == 0;
 }
 
 static bool is_end_marker(const char *line) {
@@ -105,6 +111,8 @@ static int parse_header(const char *line, char *title, size_t title_size,
         else if (strcasecmp(tok, "Civ7LDN") == 0) types |= C7S_TYPE_CIV7LDN;
         else if (strcasecmp(tok, "Script") == 0) types |= C7S_TYPE_SCRIPT;
         else if (strcasecmp(tok, "JS Payload") == 0) types |= C7S_TYPE_JS;
+        else if (strcasecmp(tok, "SLE") == 0) types |= C7S_TYPE_SLE;
+        else if (strcasecmp(tok, "Artemis Payload") == 0) types |= C7S_TYPE_ARTEMIS;
         if (!next) break;
         p = next + 3;
     }
@@ -220,6 +228,12 @@ bool c7s_parse_file(const char *path, C7sPayload *out) {
     if (out->types == 0) {
         if (out->line_count > 0 && out->lines[0][0] == '@') out->types = C7S_TYPE_SCRIPT;
         else if (out->line_count > 0) out->types = C7S_TYPE_TEXT;
+    }
+
+    /* .SLE is a bare text list: one chunk per line, typed then +/+X. */
+    if (ext_is(path, ".sle")) {
+        out->types = C7S_TYPE_SLE;
+        if (!out->title[0]) snprintf(out->title, sizeof(out->title), "%s", out->filename);
     }
     return true;
 }

@@ -7,7 +7,10 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = [
     ("c7s_preload_remote_js", "CIV7-RemoteJSLoader.C7S"),
     ("c7s_preload_reach_chat", "CIV7-Reach-Chat-Input.C7S"),
-    ("c7s_preload_save_installer", "Civ7SaveInstaller.C7S"),
+    ("c7s_preload_save_installer", "CivSwitch-RemoteJSLoader-persist.C7S"),
+    ("c7s_preload_kaihen_chain", "CivSwitch-KaiHEN-Start.C7S"),
+    ("c7s_preload_persist_boot", "CivSwitch-KaiHEN-Persist.C7S"),
+    ("c7s_preload_seedsow_artemis", "Seedsow-KaiHEN-Artemis.C7S"),
 ]
 
 

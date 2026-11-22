@@ -87,7 +87,7 @@ WEB_ASSETS := $(CURDIR)/include/web_assets.h
 MHD_LIB    := $(CURDIR)/.deps/switch/lib/libmicrohttpd.a
 FONTS_DATA := $(CURDIR)/source/fonts_data.c
 PRELOAD_DATA := $(CURDIR)/source/preload_data.c
-PRELOAD_SRC  := $(CURDIR)/payloads/CIV7-RemoteJSLoader.C7S $(CURDIR)/payloads/CIV7-Reach-Chat-Input.C7S $(CURDIR)/payloads/Civ7SaveInstaller.C7S
+PRELOAD_SRC  := $(CURDIR)/payloads/CIV7-RemoteJSLoader.C7S $(CURDIR)/payloads/CIV7-Reach-Chat-Input.C7S $(CURDIR)/payloads/CivSwitch-RemoteJSLoader-persist.C7S $(CURDIR)/payloads/CivSwitch-KaiHEN-Start.C7S $(CURDIR)/payloads/CivSwitch-KaiHEN-Persist.C7S $(CURDIR)/payloads/Seedsow-KaiHEN-Artemis.C7S
 
 all: $(BUILD)
 

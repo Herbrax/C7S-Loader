@@ -39,6 +39,9 @@ async function jsonFetch(url, opts) {
 function modeOf(f) {
   if (f.error) return { key: "unknown", label: "UNREADABLE", cls: "b-unknown" };
   if (f.script) return { key: "script", label: "Script", cls: "b-script" };
+  if (f.js) return { key: "js", label: "JS Payload", cls: "b-script" };
+  if (f.artemis) return { key: "artemis", label: "Artemis Payload", cls: "b-text" };
+  if (f.sle) return { key: "sle", label: "SLE", cls: "b-text" };
   if (f.ldn) return { key: "chat", label: "Civ 7 LDN", cls: "b-chat" };
   if (f.text) return { key: "text", label: "Chat Payload", cls: "b-text" };
   return { key: "unknown", label: "UNKNOWN", cls: "b-unknown" };
@@ -49,6 +52,9 @@ function modeTags(f) {
   if (f.text) out.push({ label: "Chat Payload", cls: "b-text" });
   if (f.ldn) out.push({ label: "Civ 7 LDN", cls: "b-chat" });
   if (f.script) out.push({ label: "Script", cls: "b-script" });
+  if (f.js) out.push({ label: "JS Payload", cls: "b-script" });
+  if (f.artemis) out.push({ label: "Artemis Payload", cls: "b-text" });
+  if (f.sle) out.push({ label: "SLE", cls: "b-text" });
   if (!out.length) out.push({ label: f.error ? "UNREADABLE" : "UNKNOWN", cls: "b-unknown" });
   return out;
 }
@@ -62,9 +68,12 @@ function modeExplain(key) {
   if (key === "text") return "Types each line, then presses Enter.";
   if (key === "chat") return "Opens Civ 7 chat with the gamepad, types each line, and sends it.";
   if (key === "unknown") return "This file could not be parsed as a .C7S script.";
+  if (key === "js") return "Open it in the Civ 7 - Remote JS Loader tab.";
+  if (key === "artemis") return "Push it from the Seedsow - Artemis Loader tab.";
+  if (key === "sle") return "Seedsow line-editor uploader.";
   return "Replays the recorded key and button timings.";
 }
-const iconBg = { text: "rgba(47,140,255,.14)", chat: "rgba(217,182,94,.14)", script: "rgba(60,207,145,.13)", unknown: "rgba(255,107,107,.13)" };
+const iconBg = { text: "rgba(47,140,255,.14)", chat: "rgba(217,182,94,.14)", script: "rgba(60,207,145,.13)", js: "rgba(60,207,145,.13)", artemis: "rgba(47,140,255,.14)", sle: "rgba(255,150,50,.14)", unknown: "rgba(255,107,107,.13)" };
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /* ---------- files ---------- */
@@ -159,9 +168,7 @@ async function upload(file) {
     }
     return;
   }
-  // Any other (text) file -> open the converter.
-  const text = await file.text();
-  openConverter(file, text);
+  setMsg($("uploadMsg"), "Only .C7S files are accepted.", "err");
 }
 
 /* ---------- text -> .C7S converter ---------- */
