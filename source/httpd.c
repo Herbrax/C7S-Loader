@@ -785,24 +785,7 @@ static enum MHD_Result dispatch(struct MHD_Connection *conn, const char *url, co
     bool get = !strcmp(method, MHD_HTTP_METHOD_GET) || !strcmp(method, MHD_HTTP_METHOD_HEAD);
     bool post = !strcmp(method, MHD_HTTP_METHOD_POST);
 
-    if (get && !strcmp(url, "/api/state")) return api_state(conn);
     if (get && !strcmp(url, "/api/debug")) return api_debug(conn);
-    if (get && !strcmp(url, "/api/log")) return api_log(conn);
-    if (post && !strcmp(url, "/api/ktest")) return api_ktest(conn);
-    if (get && !strcmp(url, "/api/artemis")) return api_artemis(conn);
-    if (get && !strcmp(url, "/api/seedsow")) return api_seedsow(conn);
-    if (get && !strcmp(url, "/api/files")) return api_files(conn);
-    if (get && !strcmp(url, "/api/download")) return api_download(conn);
-    if (get && !strcmp(url, "/api/ldn")) return api_ldn(conn);
-    if (post && !strcmp(url, "/api/ldn")) return api_ldn(conn);
-    if (get && !strcmp(url, "/api/js")) return api_js(conn);
-    if (post && !strcmp(url, "/api/js")) return api_js(conn);
-    if (post && !strcmp(url, "/api/start")) return api_start(conn);
-    if (post && !strcmp(url, "/api/cancel")) return api_cancel(conn);
-    if (post && !strcmp(url, "/api/settings")) return api_settings(conn);
-    if ((get || post) && !strcmp(url, "/api/live")) return api_live(conn);
-    if (post && !strcmp(url, "/api/live/key")) return api_live_key(conn);
-    if (post && !strcmp(url, "/api/live/pad")) return api_live_pad(conn);
 
     if (!strncmp(url, "/api/", 5)) {
         return reply_error(conn, get || post ? 404 : 405, "unknown endpoint");
